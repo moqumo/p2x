@@ -78,7 +78,7 @@ let sel = null; // index
 let done = store.get("p2x-done-v2", { Pre: [], Post: [] });
 
 const $ = s => document.querySelector(s);
-const textFor = (m, i) => `${m}-PBL部門${i + 1}番目の発表は、${TEAMS[m][i]}でした！\n#p2hacks`;
+const textFor = (m, i) => `${m}-PBL部門${i + 1}番目の発表は、${TEAMS[m][i]}でした❗️\n#p2hacks`;
 
 function render() {
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
