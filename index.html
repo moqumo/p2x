@@ -39,6 +39,10 @@
   .awards button { position:relative; text-align:left; padding:10px 10px 10px 14px; border-radius:12px; border:2px solid transparent; background:var(--card); color:var(--fg); font-size:15px; font-weight:700; line-height:1.3; }
   .awards button::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:5px; border-radius:3px; }
   .awards button.gold::before { background:var(--gold); }
+  .awards button.top::before { background:var(--award); }
+  .awards button.top { font-size:17px; }
+  .awards .grp { grid-column:1 / -1; font-size:13px; font-weight:700; margin:8px 0 0; }
+  .awards .grp.pre { color:var(--pre); } .awards .grp.post { color:var(--post); }
   .awards button.silver::before { background:var(--silver); }
   .awards button small { display:block; font-size:11px; font-weight:400; color:var(--mute); margin-top:2px; }
   .awards button.done { opacity:.55; }
@@ -64,7 +68,7 @@
 </header>
 
 <div id="awardSec" class="hidden">
-  <h2>① 賞を選ぶ（Pre-PBL部門）</h2>
+  <h2>① 賞を選ぶ</h2>
   <div id="awards" class="awards"></div>
   <h2>② チームを選ぶ</h2>
 </div>
@@ -87,20 +91,23 @@ const TEAMS = {
   ]
 };
 
-// 受賞はPre-PBL部門のチームから選ぶ
-const AWARD_TEAMS = TEAMS.Pre;
+// dept: どの部門のチームから選ぶか / title: ツイートに入る賞名
 const AWARDS = [
-  { tier:"gold",   company:"株式会社エスイーシー",             name:"エスイーシー賞" },
-  { tier:"gold",   company:"株式会社サイバーエージェント",     name:"サイバーエージェント賞" },
-  { tier:"gold",   company:"ちょっと株式会社",                 name:"ちょっと賞" },
-  { tier:"gold",   company:"フェンリル株式会社",               name:"フェンリル_UX賞" },
-  { tier:"silver", company:"株式会社ディレクターズ",           name:"directorz賞" },
-  { tier:"silver", company:"株式会社ジャパンテクニカルソフトウェア", name:"JTS賞" },
-  { tier:"silver", company:"株式会社 NYK Business Systems",   name:"NBS賞" },
-  { tier:"silver", company:"サイボウズ株式会社",               name:"サイボウズ賞" },
-  { tier:"silver", company:"ピクシブ株式会社",                 name:"ピクシブ賞" },
-  { tier:"silver", company:"株式会社ワンキャリア",             name:"ワンキャリア賞" },
+  { dept:"Pre",  tier:"top",    company:"",                               name:"最優秀賞", title:"Pre-PBL部門 最優秀賞" },
+  { dept:"Pre",  tier:"top",    company:"",                               name:"優秀賞",   title:"Pre-PBL部門 優秀賞" },
+  { dept:"Pre",  tier:"gold",   company:"株式会社エスイーシー",             name:"エスイーシー賞" },
+  { dept:"Pre",  tier:"gold",   company:"株式会社サイバーエージェント",     name:"サイバーエージェント賞" },
+  { dept:"Pre",  tier:"gold",   company:"ちょっと株式会社",                 name:"ちょっと賞" },
+  { dept:"Pre",  tier:"gold",   company:"フェンリル株式会社",               name:"フェンリル_UX賞" },
+  { dept:"Pre",  tier:"silver", company:"株式会社ディレクターズ",           name:"directorz賞" },
+  { dept:"Pre",  tier:"silver", company:"株式会社ジャパンテクニカルソフトウェア", name:"JTS賞" },
+  { dept:"Pre",  tier:"silver", company:"株式会社 NYK Business Systems",   name:"NBS賞" },
+  { dept:"Pre",  tier:"silver", company:"サイボウズ株式会社",               name:"サイボウズ賞" },
+  { dept:"Pre",  tier:"silver", company:"ピクシブ株式会社",                 name:"ピクシブ賞" },
+  { dept:"Pre",  tier:"silver", company:"株式会社ワンキャリア",             name:"ワンキャリア賞" },
+  { dept:"Post", tier:"top",    company:"",                               name:"最優秀賞", title:"Post-PBL部門 最優秀賞" },
 ];
+const awardId = a => a.dept + ":" + a.name;
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } },
@@ -112,16 +119,17 @@ if (!["Pre", "Post", "Award"].includes(mode)) mode = "Pre";
 let sel = null;       // team index
 let selAward = null;  // award index
 let done = store.get("p2x-done-v2", { Pre: [], Post: [] });
-let doneAward = store.get("p2x-done-award", []);
+let doneAward = store.get("p2x-done-award2", []);
 
 const $ = s => document.querySelector(s);
 const isAward = () => mode === "Award";
-const teamsNow = () => isAward() ? AWARD_TEAMS : TEAMS[mode];
+const teamsNow = () => isAward() ? TEAMS[selAward === null ? "Pre" : AWARDS[selAward].dept] : TEAMS[mode];
 
 function currentText() {
   if (isAward()) {
     if (selAward === null || sel === null) return null;
-    return `🎉${AWARDS[selAward].name}は「${AWARD_TEAMS[sel]}」です‼️\nおめでとうございます！👏\n#p2hacks`;
+    const a = AWARDS[selAward];
+    return `🎉${a.title || a.name}は「${teamsNow()[sel]}」です‼️\nおめでとうございます！👏\n#p2hacks`;
   }
   if (sel === null) return null;
   return `${mode}-PBL部門${sel + 1}番目の発表は、「${TEAMS[mode][sel]}」でした❗️\n#p2hacks`;
@@ -135,13 +143,24 @@ function render() {
   if (isAward()) {
     const box = $("#awards");
     box.innerHTML = "";
+    let lastDept = null;
     AWARDS.forEach((a, i) => {
+      if (a.dept !== lastDept) {
+        const g = document.createElement("div");
+        g.className = "grp " + a.dept.toLowerCase();
+        g.textContent = a.dept + "-PBL部門";
+        box.appendChild(g);
+        lastDept = a.dept;
+      }
       const b = document.createElement("button");
-      b.className = a.tier + (selAward === i ? " sel" : "") + (doneAward.includes(i) ? " done" : "");
+      b.className = a.tier + (selAward === i ? " sel" : "") + (doneAward.includes(awardId(a)) ? " done" : "");
       b.innerHTML = `<span class="aname"></span><small></small>`;
       b.querySelector(".aname").textContent = a.name;
-      b.querySelector("small").textContent = (a.tier === "gold" ? "ゴールド・" : "シルバー・") + a.company;
-      b.onclick = () => { selAward = i; render(); };
+      b.querySelector("small").textContent = a.tier === "top" ? a.dept + "-PBL部門" : (a.tier === "gold" ? "ゴールド・" : "シルバー・") + a.company;
+      b.onclick = () => {
+        if (selAward === null || AWARDS[selAward].dept !== a.dept) sel = null;
+        selAward = i; render();
+      };
       box.appendChild(b);
     });
   }
@@ -163,7 +182,7 @@ function render() {
   const t = currentText();
   const has = t !== null;
   let hint = "チームをタップ → コピー";
-  if (isAward()) hint = selAward === null ? "① 賞を選んでください" : "② チームを選んでください";
+  if (isAward()) hint = selAward === null ? "① 賞を選んでください" : `② ${AWARDS[selAward].dept}-PBL部門のチームを選んでください`;
   $("#preview").textContent = has ? t : hint;
   $("#preview").classList.toggle("empty", !has);
   ["#copy", "#post"].forEach(s => $(s).classList.toggle("disabled", !has));
@@ -175,7 +194,7 @@ function render() {
 
 function markDone() {
   if (isAward()) {
-    if (selAward !== null && !doneAward.includes(selAward)) { doneAward.push(selAward); store.set("p2x-done-award", doneAward); }
+    if (selAward !== null && !doneAward.includes(awardId(AWARDS[selAward]))) { doneAward.push(awardId(AWARDS[selAward])); store.set("p2x-done-award2", doneAward); }
     return;
   }
   if (sel === null) return;
@@ -215,7 +234,7 @@ $("#next").onclick = () => {
   }
 };
 $("#reset").onclick = () => {
-  if (isAward()) { doneAward = []; store.set("p2x-done-award", doneAward); }
+  if (isAward()) { doneAward = []; store.set("p2x-done-award2", doneAward); }
   else { done[mode] = []; store.set("p2x-done-v2", done); }
   render();
 };
