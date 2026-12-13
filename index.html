@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>p2hacks 発表ツイート</title>
 <style>
-  :root { --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a; --fg:#f2f3f5; --mute:#9aa3b2; --acc:#1d9bf0; --ok:#22c55e; --pre:#f59e0b; --post:#a855f7; }
+  :root { --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a; --fg:#f2f3f5; --mute:#9aa3b2; --acc:#1d9bf0; --ok:#22c55e; --pre:#f59e0b; --post:#a855f7; --award:#ef4444; --gold:#eab308; --silver:#cbd5e1; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; background:var(--bg); color:var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
   header { position: sticky; top:0; z-index:10; background:var(--bg); padding: 10px 12px 12px; border-bottom:1px solid var(--line); padding-top: max(10px, env(safe-area-inset-top)); }
   .seg { display:flex; gap:8px; }
-  .seg button { flex:1; padding:12px 0; font-size:18px; font-weight:700; border-radius:12px; border:2px solid var(--line); background:var(--card); color:var(--mute); }
-  .seg button.on[data-mode="Pre"]  { border-color:var(--pre);  color:#111; background:var(--pre); }
-  .seg button.on[data-mode="Post"] { border-color:var(--post); color:#fff; background:var(--post); }
+  .seg button { flex:1; padding:12px 0; font-size:17px; font-weight:700; border-radius:12px; border:2px solid var(--line); background:var(--card); color:var(--mute); }
+  .seg button.on[data-mode="Pre"]   { border-color:var(--pre);   color:#111; background:var(--pre); }
+  .seg button.on[data-mode="Post"]  { border-color:var(--post);  color:#fff; background:var(--post); }
+  .seg button.on[data-mode="Award"] { border-color:var(--award); color:#fff; background:var(--award); }
   #preview { margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:15px; line-height:1.5; white-space:pre-wrap; min-height:3.2em; word-break: break-word; }
   #preview.empty { color:var(--mute); }
   .actions { display:flex; gap:8px; margin-top:10px; }
@@ -22,7 +23,9 @@
   #post { background:#fff; color:#000; }
   #next { flex:0 0 72px; background:var(--card); color:var(--fg); border:1px solid var(--line); }
   .actions .disabled { opacity:.35; pointer-events:none; }
-  ul { list-style:none; margin:0; padding: 8px 12px 40px; }
+  .hidden { display:none !important; }
+  h2 { font-size:13px; color:var(--mute); margin:14px 12px 4px; font-weight:600; }
+  ul { list-style:none; margin:0; padding: 4px 12px 24px; }
   li { margin:6px 0; }
   li button { width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:14px 12px; font-size:17px; border-radius:12px; border:2px solid transparent; background:var(--card); color:var(--fg); }
   li button .n { flex:0 0 2.2em; height:2.2em; display:grid; place-items:center; border-radius:50%; background:var(--line); font-weight:700; font-size:15px; }
@@ -32,6 +35,15 @@
   li button.done .chk { visibility:visible; }
   li button.sel { border-color:var(--acc); opacity:1; }
   li button.sel .n { background:var(--acc); }
+  .awards { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px 12px 4px; }
+  .awards button { position:relative; text-align:left; padding:10px 10px 10px 14px; border-radius:12px; border:2px solid transparent; background:var(--card); color:var(--fg); font-size:15px; font-weight:700; line-height:1.3; }
+  .awards button::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:5px; border-radius:3px; }
+  .awards button.gold::before { background:var(--gold); }
+  .awards button.silver::before { background:var(--silver); }
+  .awards button small { display:block; font-size:11px; font-weight:400; color:var(--mute); margin-top:2px; }
+  .awards button.done { opacity:.55; }
+  .awards button.done .aname::after { content:" ✓"; color:var(--ok); }
+  .awards button.sel { border-color:var(--award); opacity:1; }
   .foot { text-align:center; padding: 0 0 30px; }
   .foot button { background:none; border:1px solid var(--line); color:var(--mute); border-radius:8px; padding:8px 14px; font-size:13px; }
 </style>
@@ -41,14 +53,21 @@
   <div class="seg">
     <button data-mode="Pre">Pre</button>
     <button data-mode="Post">Post</button>
+    <button data-mode="Award">🏆 受賞</button>
   </div>
-  <div id="preview" class="empty">チームをタップ → コピー</div>
+  <div id="preview" class="empty"></div>
   <div class="actions">
     <button id="copy" class="disabled">コピー</button>
     <a id="post" class="disabled" target="_blank" rel="noopener">Xで投稿</a>
     <button id="next" class="disabled">次 ▶</button>
   </div>
 </header>
+
+<div id="awardSec" class="hidden">
+  <h2>① 賞を選ぶ（Pre-PBL部門）</h2>
+  <div id="awards" class="awards"></div>
+  <h2>② チームを選ぶ</h2>
+</div>
 <ul id="list"></ul>
 <div class="foot"><button id="reset">✓ 済みマークをリセット</button></div>
 
@@ -68,44 +87,97 @@ const TEAMS = {
   ]
 };
 
+// 受賞はPre-PBL部門のチームから選ぶ
+const AWARD_TEAMS = TEAMS.Pre;
+const AWARDS = [
+  { tier:"gold",   company:"株式会社エスイーシー",             name:"エスイーシー賞" },
+  { tier:"gold",   company:"株式会社サイバーエージェント",     name:"サイバーエージェント賞" },
+  { tier:"gold",   company:"ちょっと株式会社",                 name:"ちょっと賞" },
+  { tier:"gold",   company:"フェンリル株式会社",               name:"フェンリル_UX賞" },
+  { tier:"silver", company:"株式会社ディレクターズ",           name:"directorz賞" },
+  { tier:"silver", company:"株式会社ジャパンテクニカルソフトウェア", name:"JTS賞" },
+  { tier:"silver", company:"株式会社 NYK Business Systems",   name:"NBS賞" },
+  { tier:"silver", company:"サイボウズ株式会社",               name:"サイボウズ賞" },
+  { tier:"silver", company:"ピクシブ株式会社",                 name:"ピクシブ賞" },
+  { tier:"silver", company:"株式会社ワンキャリア",             name:"ワンキャリア賞" },
+];
+
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
 };
 
 let mode = store.get("p2x-mode", "Pre");
-let sel = null; // index
+if (!["Pre", "Post", "Award"].includes(mode)) mode = "Pre";
+let sel = null;       // team index
+let selAward = null;  // award index
 let done = store.get("p2x-done-v2", { Pre: [], Post: [] });
+let doneAward = store.get("p2x-done-award", []);
 
 const $ = s => document.querySelector(s);
-const textFor = (m, i) => `${m}-PBL部門${i + 1}番目の発表は、「${TEAMS[m][i]}」でした❗️\n#p2hacks`;
+const isAward = () => mode === "Award";
+const teamsNow = () => isAward() ? AWARD_TEAMS : TEAMS[mode];
+
+function currentText() {
+  if (isAward()) {
+    if (selAward === null || sel === null) return null;
+    return `🎉${AWARDS[selAward].name}は「${AWARD_TEAMS[sel]}」です‼️\nおめでとうございます！👏\n#p2hacks`;
+  }
+  if (sel === null) return null;
+  return `${mode}-PBL部門${sel + 1}番目の発表は、「${TEAMS[mode][sel]}」でした❗️\n#p2hacks`;
+}
 
 function render() {
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  $("#awardSec").classList.toggle("hidden", !isAward());
+  $("#next").classList.toggle("hidden", isAward());
+
+  if (isAward()) {
+    const box = $("#awards");
+    box.innerHTML = "";
+    AWARDS.forEach((a, i) => {
+      const b = document.createElement("button");
+      b.className = a.tier + (selAward === i ? " sel" : "") + (doneAward.includes(i) ? " done" : "");
+      b.innerHTML = `<span class="aname"></span><small></small>`;
+      b.querySelector(".aname").textContent = a.name;
+      b.querySelector("small").textContent = (a.tier === "gold" ? "ゴールド・" : "シルバー・") + a.company;
+      b.onclick = () => { selAward = i; render(); };
+      box.appendChild(b);
+    });
+  }
+
   const ul = $("#list");
   ul.innerHTML = "";
-  TEAMS[mode].forEach((name, i) => {
+  teamsNow().forEach((name, i) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
-    b.className = (sel === i ? "sel " : "") + (done[mode].includes(i) ? "done" : "");
+    const isDone = !isAward() && done[mode].includes(i);
+    b.className = (sel === i ? "sel " : "") + (isDone ? "done" : "");
     b.innerHTML = `<span class="n">${i + 1}</span><span class="name"></span><span class="chk">✓</span>`;
     b.querySelector(".name").textContent = name;
     b.onclick = () => { sel = i; render(); };
     li.appendChild(b);
     ul.appendChild(li);
   });
-  const has = sel !== null;
-  const t = has ? textFor(mode, sel) : "チームをタップ → コピー";
-  $("#preview").textContent = t;
+
+  const t = currentText();
+  const has = t !== null;
+  let hint = "チームをタップ → コピー";
+  if (isAward()) hint = selAward === null ? "① 賞を選んでください" : "② チームを選んでください";
+  $("#preview").textContent = has ? t : hint;
   $("#preview").classList.toggle("empty", !has);
-  ["#copy", "#post", "#next"].forEach(s => $(s).classList.toggle("disabled", !has));
-  $("#next").classList.toggle("disabled", !has || sel >= TEAMS[mode].length - 1);
+  ["#copy", "#post"].forEach(s => $(s).classList.toggle("disabled", !has));
+  $("#next").classList.toggle("disabled", !has || sel >= teamsNow().length - 1);
   $("#post").href = has ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : "#";
   $("#copy").textContent = "コピー";
   $("#copy").classList.remove("done");
 }
 
 function markDone() {
+  if (isAward()) {
+    if (selAward !== null && !doneAward.includes(selAward)) { doneAward.push(selAward); store.set("p2x-done-award", doneAward); }
+    return;
+  }
   if (sel === null) return;
   if (!done[mode].includes(sel)) { done[mode].push(sel); store.set("p2x-done-v2", done); }
 }
@@ -122,11 +194,12 @@ async function copyText(t) {
 }
 
 document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
-  if (mode !== b.dataset.mode) { mode = b.dataset.mode; sel = null; store.set("p2x-mode", mode); render(); }
+  if (mode !== b.dataset.mode) { mode = b.dataset.mode; sel = null; selAward = null; store.set("p2x-mode", mode); render(); window.scrollTo(0, 0); }
 });
 $("#copy").onclick = async () => {
-  if (sel === null) return;
-  const ok = await copyText(textFor(mode, sel));
+  const t = currentText();
+  if (t === null) return;
+  const ok = await copyText(t);
   markDone();
   const btn = $("#copy");
   render();
@@ -135,13 +208,17 @@ $("#copy").onclick = async () => {
 };
 $("#post").addEventListener("click", () => { markDone(); setTimeout(render, 300); });
 $("#next").onclick = () => {
-  if (sel !== null && sel < TEAMS[mode].length - 1) {
+  if (sel !== null && sel < teamsNow().length - 1) {
     sel++; render();
     const el = document.querySelectorAll("#list button")[sel];
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 };
-$("#reset").onclick = () => { done = { Pre: [], Post: [] }; store.set("p2x-done-v2", done); render(); };
+$("#reset").onclick = () => {
+  if (isAward()) { doneAward = []; store.set("p2x-done-award", doneAward); }
+  else { done[mode] = []; store.set("p2x-done-v2", done); }
+  render();
+};
 
 render();
 </script>
