@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>p2hacks 発表ツイート</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --line:#2a2f3a; --fg:#f2f3f5; --mute:#9aa3b2; --acc:#1d9bf0; --ok:#22c55e; --pre:#f59e0b; --post:#a855f7; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  header { position: sticky; top:0; z-index:10; background:var(--bg); padding: 10px 12px 12px; border-bottom:1px solid var(--line); padding-top: max(10px, env(safe-area-inset-top)); }
+  .seg { display:flex; gap:8px; }
+  .seg button { flex:1; padding:12px 0; font-size:18px; font-weight:700; border-radius:12px; border:2px solid var(--line); background:var(--card); color:var(--mute); }
+  .seg button.on[data-mode="Pre"]  { border-color:var(--pre);  color:#111; background:var(--pre); }
+  .seg button.on[data-mode="Post"] { border-color:var(--post); color:#fff; background:var(--post); }
+  #preview { margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:15px; line-height:1.5; white-space:pre-wrap; min-height:3.2em; word-break: break-word; }
+  #preview.empty { color:var(--mute); }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions button, .actions a { flex:1; text-align:center; padding:14px 0; font-size:17px; font-weight:700; border-radius:12px; border:none; text-decoration:none; }
+  #copy { background:var(--acc); color:#fff; }
+  #copy.done { background:var(--ok); }
+  #post { background:#fff; color:#000; }
+  #next { flex:0 0 72px; background:var(--card); color:var(--fg); border:1px solid var(--line); }
+  .actions .disabled { opacity:.35; pointer-events:none; }
+  ul { list-style:none; margin:0; padding: 8px 12px 40px; }
+  li { margin:6px 0; }
+  li button { width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:14px 12px; font-size:17px; border-radius:12px; border:2px solid transparent; background:var(--card); color:var(--fg); }
+  li button .n { flex:0 0 2.2em; height:2.2em; display:grid; place-items:center; border-radius:50%; background:var(--line); font-weight:700; font-size:15px; }
+  li button .name { flex:1; }
+  li button .chk { color:var(--ok); font-weight:700; visibility:hidden; }
+  li button.done { opacity:.55; }
+  li button.done .chk { visibility:visible; }
+  li button.sel { border-color:var(--acc); opacity:1; }
+  li button.sel .n { background:var(--acc); }
+  .foot { text-align:center; padding: 0 0 30px; }
+  .foot button { background:none; border:1px solid var(--line); color:var(--mute); border-radius:8px; padding:8px 14px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="seg">
+    <button data-mode="Pre">Pre</button>
+    <button data-mode="Post">Post</button>
+  </div>
+  <div id="preview" class="empty">チームをタップ → コピー</div>
+  <div class="actions">
+    <button id="copy" class="disabled">コピー</button>
+    <a id="post" class="disabled" target="_blank" rel="noopener">Xで投稿</a>
+    <button id="next" class="disabled">次 ▶</button>
+  </div>
+</header>
+<ul id="list"></ul>
+<div class="foot"><button id="reset">✓ 済みマークをリセット</button></div>
+
+<script>
+const TEAMS = {
+  Pre: [
+    "まぐたく","演ジニア","First Commit","ローテック","さよならはエモーション",
+    "現フィク（しんのすけ）","ミラノ風カーミン","カスタード","FIT","紅一点インバース",
+    "たい焼きは腹から食い破るよ隊","ひらがなのかたまり","ふぉっとカルボroom","オムみかんうどんフランス","おやすみドパTec.",
+    "Hardies (はーでぃーず)","もふもふすてっぷ","春夏秋冬","うおーず","進捗報告お願いします。",
+    "Team C&P","ハシノカモ","免許はまだ無い","チームありがとう"
+  ],
+  Post: [
+    "Post","クリストファー・ノーパン","とんかつ畑の生き残り","くまとゆかいな仲間たち","惰性五名",
+    "pops7","💪🏻⭐️🐶（げんきなほしのけん）","れんこん","轟創","美味しいシュウマイ",
+    "かにかまどん","チャーリーとチャップリンとチャーター機工場","2024コミュニケーションⅡ1-K Group2","FUtureNova","札幌市立平岸中学校生徒会同窓会"
+  ]
+};
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+};
+
+let mode = store.get("p2x-mode", "Pre");
+let sel = null; // index
+let done = store.get("p2x-done", { Pre: [], Post: [] });
+
+const $ = s => document.querySelector(s);
+const textFor = (m, i) => `${m}-PBL部門${i + 1}番目の発表は、${TEAMS[m][i]}でした！\n#p2hacks`;
+
+function render() {
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  const ul = $("#list");
+  ul.innerHTML = "";
+  TEAMS[mode].forEach((name, i) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.className = (sel === i ? "sel " : "") + (done[mode].includes(i) ? "done" : "");
+    b.innerHTML = `<span class="n">${i + 1}</span><span class="name"></span><span class="chk">✓</span>`;
+    b.querySelector(".name").textContent = name;
+    b.onclick = () => { sel = i; render(); };
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  const has = sel !== null;
+  const t = has ? textFor(mode, sel) : "チームをタップ → コピー";
+  $("#preview").textContent = t;
+  $("#preview").classList.toggle("empty", !has);
+  ["#copy", "#post", "#next"].forEach(s => $(s).classList.toggle("disabled", !has));
+  $("#next").classList.toggle("disabled", !has || sel >= TEAMS[mode].length - 1);
+  $("#post").href = has ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : "#";
+  $("#copy").textContent = "コピー";
+  $("#copy").classList.remove("done");
+}
+
+function markDone() {
+  if (sel === null) return;
+  if (!done[mode].includes(sel)) { done[mode].push(sel); store.set("p2x-done", done); }
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove(); return ok;
+  }
+}
+
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  if (mode !== b.dataset.mode) { mode = b.dataset.mode; sel = null; store.set("p2x-mode", mode); render(); }
+});
+$("#copy").onclick = async () => {
+  if (sel === null) return;
+  const ok = await copyText(textFor(mode, sel));
+  markDone();
+  const btn = $("#copy");
+  render();
+  btn.textContent = ok ? "コピーしました ✓" : "コピー失敗…長押しで選択";
+  btn.classList.toggle("done", ok);
+};
+$("#post").addEventListener("click", () => { markDone(); setTimeout(render, 300); });
+$("#next").onclick = () => {
+  if (sel !== null && sel < TEAMS[mode].length - 1) {
+    sel++; render();
+    const el = document.querySelectorAll("#list button")[sel];
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+};
+$("#reset").onclick = () => { done = { Pre: [], Post: [] }; store.set("p2x-done", done); render(); };
+
+render();
+</script>
+</body>
+</html>
