@@ -62,7 +62,7 @@ const TEAMS = {
     "Team C&P","ハシノカモ","免許はまだ無い","チームありがとう"
   ],
   Post: [
-    "Post","クリストファー・ノーパン","とんかつ畑の生き残り","くまとゆかいな仲間たち","惰性五名",
+    "クリストファー・ノーパン","とんかつ畑の生き残り","くまとゆかいな仲間たち","惰性五名",
     "pops7","💪🏻⭐️🐶（げんきなほしのけん）","れんこん","轟創","美味しいシュウマイ",
     "かにかまどん","チャーリーとチャップリンとチャーター機工場","2024コミュニケーションⅡ1-K Group2","FUtureNova","札幌市立平岸中学校生徒会同窓会"
   ]
@@ -75,7 +75,7 @@ const store = {
 
 let mode = store.get("p2x-mode", "Pre");
 let sel = null; // index
-let done = store.get("p2x-done", { Pre: [], Post: [] });
+let done = store.get("p2x-done-v2", { Pre: [], Post: [] });
 
 const $ = s => document.querySelector(s);
 const textFor = (m, i) => `${m}-PBL部門${i + 1}番目の発表は、${TEAMS[m][i]}でした！\n#p2hacks`;
@@ -107,7 +107,7 @@ function render() {
 
 function markDone() {
   if (sel === null) return;
-  if (!done[mode].includes(sel)) { done[mode].push(sel); store.set("p2x-done", done); }
+  if (!done[mode].includes(sel)) { done[mode].push(sel); store.set("p2x-done-v2", done); }
 }
 
 async function copyText(t) {
@@ -141,7 +141,7 @@ $("#next").onclick = () => {
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 };
-$("#reset").onclick = () => { done = { Pre: [], Post: [] }; store.set("p2x-done", done); render(); };
+$("#reset").onclick = () => { done = { Pre: [], Post: [] }; store.set("p2x-done-v2", done); render(); };
 
 render();
 </script>
